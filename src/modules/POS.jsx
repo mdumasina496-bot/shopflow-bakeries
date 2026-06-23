@@ -2,22 +2,94 @@ import { useState, useEffect } from 'react'
 import { load, save, KEYS, genId, R, today, nowISO, addAudit } from '../data/storage.js'
 import Shell from '../components/Shell.jsx'
 
-export default function POS({ user, onBack }) {
-  const [products, setProducts] = useState([])
-  const [cart, setCart]         = useState([])
-  const [payment, setPayment]   = useState('cash')
+function PaymentModal({ total, onComplete, onCancel }) {
+  const [method, setMethod] = useState('cash')
   const [tendered, setTendered] = useState('')
-  const [receipt, setReceipt]   = useState(null)
-  const [search, setSearch]     = useState('')
-  const [sales, setSales]       = useState([])
+
+  const cashNum = parseFloat(tendered) || 0
+  const shortfall = total - cashNum
+  const canComplete = method !== 'cash' || cashNum >= total
+
+  const handleComplete = () => {
+    if (!canComplete) return
+    onComplete({
+      paymentMethod: method,
+      tendered: method === 'cash' ? cashNum : total,
+      change: method === 'cash' ? cashNum - total : 0,
+    })
+  }
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 150, padding: '20px' }}>
+      <div style={{ backgroundColor: '#1e293b', borderRadius: '16px', padding: '28px', maxWidth: '380px', width: '100%' }}>
+        <h3 style={{ margin: '0 0 6px' }}>Payment</h3>
+        <p style={{ margin: '0 0 20px', color: '#34d399', fontSize: '26px', fontWeight: '900' }}>{R(total)}</p>
+
+        <div style={{ display: 'flex', gap: '8px', marginBottom: '20px' }}>
+          {['cash', 'card', 'eft'].map(m => (
+            <button key={m} onClick={() => { setMethod(m); setTendered('') }}
+              style={{ flex: 1, padding: '11px', borderRadius: '8px', border: '2px solid', borderColor: method === m ? '#0A6C6B' : '#334155', backgroundColor: method === m ? 'rgba(10,108,107,0.15)' : '#0f172a', color: method === m ? '#34d399' : '#94a3b8', fontWeight: '700', cursor: 'pointer', textTransform: 'uppercase', fontSize: '12px' }}>
+              {m === 'cash' ? '💵 Cash' : m === 'card' ? '💳 Card' : '🏦 EFT'}
+            </button>
+          ))}
+        </div>
+
+        {method === 'cash' && (
+          <div style={{ marginBottom: '14px' }}>
+            <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>Cash Tendered (R)</label>
+            <input type="number" value={tendered} onChange={e => setTendered(e.target.value)} placeholder="0.00" autoFocus
+              onKeyDown={e => e.key === 'Enter' && handleComplete()}
+              style={{ width: '100%', padding: '14px', backgroundColor: '#0f172a', border: `2px solid ${tendered && cashNum < total ? '#dc2626' : '#334155'}`, borderRadius: '8px', color: 'white', fontSize: '22px', fontWeight: '700', boxSizing: 'border-box', outline: 'none' }} />
+            {tendered && cashNum >= total && (
+              <p style={{ color: '#fbbf24', fontWeight: '700', margin: '8px 0 0', fontSize: '18px' }}>Change: {R(cashNum - total)}</p>
+            )}
+            {tendered && cashNum < total && (
+              <div style={{ backgroundColor: '#7f1d1d33', border: '1px solid #dc2626', borderRadius: '8px', padding: '10px 14px', marginTop: '8px' }}>
+                <p style={{ color: '#dc2626', fontWeight: '800', margin: 0, fontSize: '15px' }}>
+                  ⚠ Outstanding: {R(shortfall)}
+                </p>
+                <p style={{ color: '#fca5a5', margin: '4px 0 0', fontSize: '12px' }}>Amount tendered is less than the invoice value — cannot proceed</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div style={{ display: 'flex', gap: '10px', marginTop: '20px' }}>
+          <button onClick={onCancel} style={{ flex: 1, padding: '13px', backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '8px', color: '#94a3b8', cursor: 'pointer' }}>Cancel</button>
+          <button onClick={handleComplete} disabled={!canComplete}
+            style={{ flex: 1, padding: '13px', backgroundColor: canComplete ? '#16a34a' : '#334155', border: 'none', borderRadius: '8px', color: canComplete ? 'white' : '#64748b', fontWeight: '800', cursor: canComplete ? 'pointer' : 'not-allowed', fontSize: '14px' }}>
+            {canComplete ? 'Complete' : `Need ${R(shortfall)}`}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default function POS({ user, onBack }) {
+  const [products, setProducts]       = useState([])
+  const [cart, setCart]               = useState([])
+  const [search, setSearch]           = useState('')
+  const [sales, setSales]             = useState([])
+  const [showPayment, setShowPayment] = useState(false)
+  const [receipt, setReceipt]         = useState(null)
+  const [outlets, setOutlets]         = useState([])
+  const [outletId, setOutletId]       = useState(user.outletId || '')
 
   const load_ = () => {
     setProducts(load(KEYS.PRODUCTS, []).filter(p => p.active))
     setSales(load(KEYS.SALES, []))
+    setOutlets(load(KEYS.OUTLETS, []).filter(o => o.active))
   }
-  useEffect(load_, [])
+  useEffect(() => {
+    load_()
+    if (!user.outletId) setOutletId('')
+  }, [])
 
-  const filtered = products.filter(p => p.name.toLowerCase().includes(search.toLowerCase()) || p.sku.toLowerCase().includes(search.toLowerCase()))
+  const filtered = products.filter(p =>
+    p.name.toLowerCase().includes(search.toLowerCase()) ||
+    p.sku.toLowerCase().includes(search.toLowerCase())
+  )
 
   const addToCart = (product, variant) => {
     const unitPrice = variant ? variant.price : product.price
@@ -29,30 +101,31 @@ export default function POS({ user, onBack }) {
     })
   }
 
-  const changeQty = (key, delta) => setCart(c => c.map(i => i.key === key ? { ...i, qty: Math.max(0, i.qty + delta) } : i).filter(i => i.qty > 0))
+  const changeQty = (key, delta) =>
+    setCart(c => c.map(i => i.key === key ? { ...i, qty: Math.max(0, i.qty + delta) } : i).filter(i => i.qty > 0))
 
-  const total   = cart.reduce((s, i) => s + i.unitPrice * i.qty, 0)
-  const change_ = parseFloat(tendered) - total
+  const total = cart.reduce((s, i) => s + i.unitPrice * i.qty, 0)
 
-  const processPayment = () => {
+  const processPayment = ({ paymentMethod, tendered, change }) => {
     if (cart.length === 0) return
     const allSales = load(KEYS.SALES, [])
     const newSales = cart.map(item => ({
-      id: genId(), date: today(), outletId: user.outletId || 'o1',
+      id: genId(), date: today(), outletId: outletId || user.outletId || 'o1',
       productId: item.productId, variant: item.variant, qty: item.qty,
       unitPrice: item.unitPrice, total: item.unitPrice * item.qty,
-      cashier: user.name, paymentMethod: payment,
+      cashier: user.name, cashierId: user.id, paymentMethod,
     }))
     save(KEYS.SALES, [...allSales, ...newSales])
-    addAudit('Sale', `${cart.length} item(s) — ${R(total)} — ${payment}`, user)
-    setReceipt({ items: cart, total, payment, tendered: parseFloat(tendered) || total, change: Math.max(0, change_), time: new Date().toLocaleTimeString('en-ZA') })
+    addAudit('Sale', `${cart.length} item(s) — ${R(total)} — ${paymentMethod}`, user)
+    setReceipt({ items: cart, total, paymentMethod, tendered, change, time: new Date().toLocaleTimeString('en-ZA') })
     setCart([])
-    setTendered('')
+    setShowPayment(false)
     load_()
   }
 
-  const todaySales   = sales.filter(s => s.date === today())
+  const todaySales   = sales.filter(s => s.date === today() && (!outletId || s.outletId === outletId))
   const todayRevenue = todaySales.reduce((s, sale) => s + sale.total, 0)
+  const currentOutlet = outlets.find(o => o.id === outletId)
 
   if (receipt) return (
     <div style={{ minHeight: '100vh', backgroundColor: '#0f172a', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
@@ -70,7 +143,7 @@ export default function POS({ user, onBack }) {
           <span>TOTAL</span>
           <span style={{ color: '#34d399' }}>{R(receipt.total)}</span>
         </div>
-        {receipt.payment === 'cash' && (
+        {receipt.paymentMethod === 'cash' && (
           <>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', color: '#94a3b8', padding: '4px 0' }}>
               <span>Tendered</span><span>{R(receipt.tendered)}</span>
@@ -80,7 +153,7 @@ export default function POS({ user, onBack }) {
             </div>
           </>
         )}
-        <button onClick={() => setReceipt(null)} style={{ marginTop: '24px', width: '100%', padding: '14px', backgroundColor: '#2563eb', border: 'none', borderRadius: '10px', color: 'white', fontWeight: '700', fontSize: '15px', cursor: 'pointer' }}>
+        <button onClick={() => setReceipt(null)} style={{ marginTop: '24px', width: '100%', padding: '14px', backgroundColor: '#0A6C6B', border: 'none', borderRadius: '10px', color: 'white', fontWeight: '700', fontSize: '15px', cursor: 'pointer' }}>
           New Sale
         </button>
       </div>
@@ -88,12 +161,26 @@ export default function POS({ user, onBack }) {
   )
 
   return (
-    <Shell title="Point of Sale" subtitle="Retail Checkout" onBack={onBack} user={user} accentColor="#0A6C6B">
+    <Shell title="Point of Sale" subtitle={currentOutlet ? currentOutlet.name : 'Retail Checkout'} onBack={onBack} user={user} accentColor="#0A6C6B">
+      {showPayment && <PaymentModal total={total} onComplete={processPayment} onCancel={() => setShowPayment(false)} />}
+
+      {/* Outlet selector for owner */}
+      {!user.outletId && (
+        <div style={{ backgroundColor: '#1e293b', borderRadius: '10px', padding: '12px 16px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <span style={{ color: '#94a3b8', fontSize: '13px', fontWeight: '600', whiteSpace: 'nowrap' }}>Shop / Outlet:</span>
+          <select value={outletId} onChange={e => setOutletId(e.target.value)}
+            style={{ flex: 1, padding: '9px 12px', backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '8px', color: 'white', fontSize: '14px', outline: 'none' }}>
+            <option value="">All outlets</option>
+            {outlets.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+          </select>
+        </div>
+      )}
+
       {/* Stats strip */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px', marginBottom: '20px' }}>
         {[
           { label: 'Revenue Today', value: R(todayRevenue), color: '#34d399', big: true },
-          { label: 'Transactions',  value: new Set(todaySales.map(s => s.id)).size, color: '#60a5fa' },
+          { label: 'Transactions',  value: todaySales.length, color: '#60a5fa' },
           { label: 'Units Sold',    value: todaySales.reduce((s, sale) => s + sale.qty, 0), color: '#a78bfa' },
           { label: 'In Cart',       value: cart.reduce((s, i) => s + i.qty, 0), color: '#fbbf24' },
         ].map(k => (
@@ -158,40 +245,19 @@ export default function POS({ user, onBack }) {
             </div>
           )}
 
-          {/* Total */}
           <div style={{ borderTop: '2px solid #334155', paddingTop: '14px', marginTop: '10px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '14px' }}>
               <span style={{ fontWeight: '800', fontSize: '18px' }}>TOTAL</span>
               <span style={{ fontWeight: '800', fontSize: '22px', color: '#34d399' }}>{R(total)}</span>
             </div>
 
-            {/* Payment method */}
-            <div style={{ display: 'flex', gap: '6px', marginBottom: '12px' }}>
-              {['cash', 'card', 'eft'].map(m => (
-                <button key={m} onClick={() => setPayment(m)}
-                  style={{ flex: 1, padding: '8px', border: 'none', borderRadius: '8px', backgroundColor: payment === m ? '#2563eb' : '#0f172a', color: payment === m ? 'white' : '#64748b', fontWeight: '700', fontSize: '12px', cursor: 'pointer', textTransform: 'uppercase' }}>
-                  {m}
-                </button>
-              ))}
-            </div>
-
-            {payment === 'cash' && (
-              <input type="number" value={tendered} onChange={e => setTendered(e.target.value)} placeholder="Cash tendered"
-                style={{ width: '100%', padding: '10px', marginBottom: '8px', backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '8px', color: 'white', fontSize: '15px', boxSizing: 'border-box' }} />
-            )}
-            {payment === 'cash' && tendered && parseFloat(tendered) >= total && (
-              <p style={{ margin: '0 0 12px', color: '#fbbf24', fontWeight: '700', fontSize: '14px', textAlign: 'center' }}>
-                Change: {R(parseFloat(tendered) - total)}
-              </p>
-            )}
-
-            <button onClick={processPayment} disabled={cart.length === 0}
-              style={{ width: '100%', padding: '14px', backgroundColor: cart.length > 0 ? '#16a34a' : '#334155', border: 'none', borderRadius: '10px', color: 'white', fontWeight: '800', fontSize: '15px', cursor: cart.length > 0 ? 'pointer' : 'default' }}>
+            <button onClick={() => cart.length > 0 && setShowPayment(true)} disabled={cart.length === 0}
+              style={{ width: '100%', padding: '14px', backgroundColor: cart.length > 0 ? '#16a34a' : '#334155', border: 'none', borderRadius: '10px', color: 'white', fontWeight: '800', fontSize: '15px', cursor: cart.length > 0 ? 'pointer' : 'default', marginBottom: '8px' }}>
               CHARGE {R(total)}
             </button>
 
             {cart.length > 0 && (
-              <button onClick={() => setCart([])} style={{ width: '100%', marginTop: '8px', padding: '10px', backgroundColor: 'transparent', border: '1px solid #334155', borderRadius: '8px', color: '#64748b', cursor: 'pointer', fontSize: '13px' }}>
+              <button onClick={() => setCart([])} style={{ width: '100%', padding: '10px', backgroundColor: 'transparent', border: '1px solid #334155', borderRadius: '8px', color: '#64748b', cursor: 'pointer', fontSize: '13px' }}>
                 Clear Cart
               </button>
             )}

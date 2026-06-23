@@ -2,41 +2,50 @@ import { useState, useEffect } from 'react'
 import { KEYS, load } from './data/storage.js'
 import { initData } from './data/seed.js'
 
-import OwnerDashboard from './modules/OwnerDashboard.jsx'
-import Production     from './modules/Production.jsx'
-import Inventory      from './modules/Inventory.jsx'
-import Traceability   from './modules/Traceability.jsx'
-import POS            from './modules/POS.jsx'
-import DriverCashup   from './modules/DriverCashup.jsx'
-import Financials     from './modules/Financials.jsx'
-import Fleet          from './modules/Fleet.jsx'
-import FoodSafety     from './modules/FoodSafety.jsx'
-import Orders         from './modules/Orders.jsx'
+import OwnerDashboard  from './modules/OwnerDashboard.jsx'
+import Production      from './modules/Production.jsx'
+import Inventory       from './modules/Inventory.jsx'
+import Traceability    from './modules/Traceability.jsx'
+import AdminMenu       from './modules/AdminMenu.jsx'
+import POS             from './modules/POS.jsx'
+import DriverCashup    from './modules/DriverCashup.jsx'
+import Financials      from './modules/Financials.jsx'
+import Fleet           from './modules/Fleet.jsx'
+import FoodSafety      from './modules/FoodSafety.jsx'
+import Orders          from './modules/Orders.jsx'
+import Wastage         from './modules/Wastage.jsx'
+import BakeriesReports from './modules/BakeriesReports.jsx'
 
 const MODULES = [
   { id: 'owner',       label: '🏭 Multi-Outlet Dashboard', color: '#1e3a5f', roles: ['owner'] },
   { id: 'production',  label: '🍞 Production',             color: '#7c3aed', roles: ['owner', 'production'] },
   { id: 'inventory',   label: '📦 Inventory & Stock',      color: '#1e40af', roles: ['owner', 'production', 'shop_manager'] },
   { id: 'traceability',label: '🔍 Traceability & Recall',  color: '#dc2626', roles: ['owner', 'production', 'finance'] },
-  { id: 'pos',         label: '🛒 Point of Sale',          color: '#0A6C6B', roles: ['owner', 'shop_manager'] },
+  { id: 'admin',       label: '🛒 Shop Admin',             color: '#0A6C6B', roles: ['owner', 'shop_manager', 'cashier'] },
+  { id: 'pos',         label: '💳 Quick POS',              color: '#0f766e', roles: ['owner', 'shop_manager'] },
   { id: 'driver',      label: '🚚 Driver Cash-up',         color: '#b45309', roles: ['owner', 'driver', 'finance'] },
-  { id: 'financials',  label: '💰 Financials & Reports',   color: '#065f46', roles: ['owner', 'finance'] },
+  { id: 'financials',  label: '💰 Financials & Invoices',  color: '#065f46', roles: ['owner', 'finance'] },
+  { id: 'reports',     label: '📊 Reports',                color: '#374151', roles: ['owner', 'finance', 'shop_manager'] },
+  { id: 'wastage',     label: '🗑️ Wastage Log',           color: '#7f1d1d', roles: ['owner', 'production', 'shop_manager'] },
   { id: 'fleet',       label: '🔧 Fleet Management',       color: '#0e7490', roles: ['owner', 'finance'] },
   { id: 'foodsafety',  label: '✅ Food Safety & QC',       color: '#166534', roles: ['owner', 'production', 'shop_manager'] },
   { id: 'orders',      label: '📋 Orders & Customers',     color: '#9333ea', roles: ['owner', 'finance', 'shop_manager'] },
 ]
 
 const MODULE_MAP = {
-  owner: OwnerDashboard,
-  production: Production,
-  inventory: Inventory,
+  owner:       OwnerDashboard,
+  production:  Production,
+  inventory:   Inventory,
   traceability: Traceability,
-  pos: POS,
-  driver: DriverCashup,
-  financials: Financials,
-  fleet: Fleet,
-  foodsafety: FoodSafety,
-  orders: Orders,
+  admin:       AdminMenu,
+  pos:         POS,
+  driver:      DriverCashup,
+  financials:  Financials,
+  reports:     BakeriesReports,
+  wastage:     Wastage,
+  fleet:       Fleet,
+  foodsafety:  FoodSafety,
+  orders:      Orders,
 }
 
 const ROLE_HOME = {
@@ -44,16 +53,17 @@ const ROLE_HOME = {
   finance:      'financials',
   production:   'production',
   driver:       'driver',
-  shop_manager: 'pos',
+  shop_manager: 'admin',
+  cashier:      'admin',
 }
 
 const s = {
-  page:    { minHeight: '100vh', backgroundColor: '#0f172a', color: 'white', fontFamily: 'system-ui, sans-serif' },
-  card:    { backgroundColor: '#1e293b', borderRadius: '16px', padding: '28px', maxWidth: '420px', width: '100%', boxShadow: '0 25px 60px rgba(0,0,0,0.6)' },
-  label:   { fontSize: '13px', color: '#94a3b8', marginBottom: '6px', display: 'block' },
-  input:   { width: '100%', padding: '14px', marginBottom: '18px', backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '10px', color: 'white', fontSize: '15px', boxSizing: 'border-box', outline: 'none' },
-  btnPri:  { width: '100%', padding: '16px', backgroundColor: '#2563eb', border: 'none', borderRadius: '12px', color: 'white', fontWeight: '800', fontSize: '16px', cursor: 'pointer', letterSpacing: '0.5px' },
-  error:   { color: '#f87171', fontSize: '13px', textAlign: 'center', marginBottom: '16px' },
+  page:   { minHeight: '100vh', backgroundColor: '#0f172a', color: 'white', fontFamily: 'system-ui, sans-serif' },
+  card:   { backgroundColor: '#1e293b', borderRadius: '16px', padding: '28px', maxWidth: '420px', width: '100%', boxShadow: '0 25px 60px rgba(0,0,0,0.6)' },
+  label:  { fontSize: '13px', color: '#94a3b8', marginBottom: '6px', display: 'block' },
+  input:  { width: '100%', padding: '14px', marginBottom: '18px', backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '10px', color: 'white', fontSize: '15px', boxSizing: 'border-box', outline: 'none' },
+  btnPri: { width: '100%', padding: '16px', backgroundColor: '#2563eb', border: 'none', borderRadius: '12px', color: 'white', fontWeight: '800', fontSize: '16px', cursor: 'pointer', letterSpacing: '0.5px' },
+  error:  { color: '#f87171', fontSize: '13px', textAlign: 'center', marginBottom: '16px' },
 }
 
 export default function App() {
@@ -84,18 +94,15 @@ export default function App() {
     setPassword('')
   }
 
-  // Active module
   if (user && screen !== 'login' && screen !== 'dashboard') {
     const Mod = MODULE_MAP[screen]
     if (Mod) return <Mod user={user} onBack={() => setScreen('dashboard')} onLogout={handleLogout} />
   }
 
-  // Dashboard (fallback for any screen without a module)
   if (user && (screen === 'dashboard' || !MODULE_MAP[screen])) {
     const tiles = MODULES.filter(m => m.roles.includes(user.role))
     return (
       <div style={s.page}>
-        {/* Header */}
         <div style={{ backgroundColor: '#2563eb', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 4px 20px rgba(37,99,235,0.4)', position: 'sticky', top: 0, zIndex: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
             <img src="/logo-main.png" alt="ShopFlow Bakeries" style={{ height: '44px', objectFit: 'contain' }} onError={e => { e.target.style.display = 'none' }} />
@@ -136,16 +143,12 @@ export default function App() {
     )
   }
 
-  // Login screen
   return (
     <div style={{ ...s.page, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
       <div style={{ marginBottom: '28px', textAlign: 'center' }}>
         <img src="/logo-button.png" alt="ShopFlow Bakeries"
           style={{ width: '120px', height: '120px', objectFit: 'contain', borderRadius: '24px' }}
-          onError={e => {
-            e.target.style.display = 'none'
-            e.target.nextSibling.style.display = 'flex'
-          }} />
+          onError={e => { e.target.style.display = 'none'; e.target.nextSibling.style.display = 'flex' }} />
         <div style={{ display: 'none', width: '120px', height: '120px', backgroundColor: '#2563eb', borderRadius: '24px', alignItems: 'center', justifyContent: 'center', fontSize: '48px', margin: '0 auto' }}>🍞</div>
         <p style={{ color: '#2563eb', fontSize: '13px', margin: '12px 0 4px', fontWeight: '600' }}>ShopFlow Bakeries</p>
         <p style={{ color: '#64748b', fontSize: '11px', margin: 0 }}>Zero Hustle • Powered by ZeHuWo Pty Ltd</p>

@@ -1,11 +1,29 @@
 import { KEYS, save, load, daysFromNow, daysAgo, today } from './storage.js'
 
 const SEED_USERS = [
-  { id: 'u1', username: 'owner',   password: '1234', name: 'Sipho Dlamini',    role: 'owner',         active: true },
-  { id: 'u2', username: 'finance', password: '1234', name: 'Naledi Mokoena',   role: 'finance',       active: true },
-  { id: 'u3', username: 'prod',    password: '1234', name: 'Thabo Nkosi',      role: 'production',    active: true },
-  { id: 'u4', username: 'driver',  password: '1234', name: 'Bongani Zulu',     role: 'driver',        active: true, truckId: 'tr1' },
-  { id: 'u5', username: 'shop',    password: '1234', name: 'Zanele Khumalo',   role: 'shop_manager',  active: true, outletId: 'o1' },
+  { id: 'u1',  username: 'owner',   password: '1234', name: 'Sipho Dlamini',    role: 'owner',         active: true },
+  { id: 'u2',  username: 'finance', password: '1234', name: 'Naledi Mokoena',   role: 'finance',       active: true },
+  { id: 'u3',  username: 'prod',    password: '1234', name: 'Thabo Nkosi',      role: 'production',    active: true },
+  { id: 'u4',  username: 'driver',  password: '1234', name: 'Bongani Zulu',     role: 'driver',        active: true, truckId: 'tr1' },
+  { id: 'u5',  username: 'shop',    password: '1234', name: 'Zanele Khumalo',   role: 'shop_manager',  active: true, outletId: 'o1' },
+  { id: 'u6',  username: 'cash1',   password: '5678', name: 'Thandeka Dube',    role: 'cashier',       active: true, outletId: 'o1' },
+  { id: 'u7',  username: 'cash2',   password: '5678', name: 'Lerato Sithole',   role: 'cashier',       active: true, outletId: 'o2' },
+  { id: 'u8',  username: 'cash3',   password: '5678', name: 'Mpho Mokoena',     role: 'cashier',       active: true, outletId: 'o0' },
+]
+
+const SEED_TILLS = [
+  { id: 'till0', name: 'Till 1 — Main Bakery',    outletId: 'o0', number: 1, active: true },
+  { id: 'till1', name: 'Till 1 — Soweto Shop',    outletId: 'o1', number: 1, active: true },
+  { id: 'till2', name: 'Till 2 — Soweto Shop',    outletId: 'o1', number: 2, active: true },
+  { id: 'till3', name: 'Till 1 — Sandton Shop',   outletId: 'o2', number: 1, active: true },
+  { id: 'till4', name: 'Till 1 — Alexandra Shop', outletId: 'o3', number: 1, active: true },
+  { id: 'till5', name: 'Till 1 — Tembisa Shop',   outletId: 'o4', number: 1, active: true },
+]
+
+const SEED_SHIFTS = [
+  { id: 'sh1', name: 'Morning',   startTime: '06:00', endTime: '14:00', active: true },
+  { id: 'sh2', name: 'Afternoon', startTime: '14:00', endTime: '22:00', active: true },
+  { id: 'sh3', name: 'Full Day',  startTime: '07:00', endTime: '17:00', active: true },
 ]
 
 const SEED_OUTLETS = [
@@ -378,6 +396,8 @@ const OUTLET_MOCK_STATS = [
 export function initData() {
   const init = (key, data) => { if (!localStorage.getItem(key)) save(key, data) }
   init(KEYS.USERS,             SEED_USERS)
+  init(KEYS.TILLS,             SEED_TILLS)
+  init(KEYS.SHIFTS,            SEED_SHIFTS)
   init(KEYS.OUTLETS,           SEED_OUTLETS)
   init(KEYS.FLEET,             SEED_FLEET)
   init(KEYS.PRODUCTS,          SEED_PRODUCTS)

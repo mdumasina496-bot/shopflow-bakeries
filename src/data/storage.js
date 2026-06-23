@@ -21,6 +21,13 @@ export const KEYS = {
   CHECKLISTS:        'sfb_checklists',
   CHECKLIST_ENTRIES: 'sfb_checklist_entries',
   AUDIT_LOG:         'sfb_audit_log',
+  WASTAGE:           'sfb_wastage',
+  ATTENDANCE:        'sfb_attendance',
+  TILLS:             'sfb_tills',
+  ASSIGNMENTS:       'sfb_assignments',
+  STORE_CASHUPS:     'sfb_store_cashups',
+  SHIFTS:            'sfb_shifts',
+  VOIDS:             'sfb_voids',
 }
 
 export const genId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
